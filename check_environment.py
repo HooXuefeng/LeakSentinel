@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import sys
 
-print("LeakSentinel Environment Check")
+print("SnowLens Environment Check")
 print("=" * 36)
 print("Python:", sys.executable)
 print("Version:", sys.version.replace("\n", " "))

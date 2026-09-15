@@ -6,7 +6,7 @@ import traceback
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal, QObject, QThread, QPoint, QRectF
-from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QShortcut, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QLineEdit, QComboBox, QCheckBox, QPlainTextEdit,
@@ -16,11 +16,16 @@ from PySide6.QtWidgets import (
     QSizePolicy, QToolButton
 )
 
-from leaklens_core import (
-    LeakScanner, ScanBundle, Rule, builtin_rules, scan_local_files,
-    export_json, export_csv, export_html, export_sources,
-    save_project, load_project,
+from snowlens_core import (
+    SnowLensScanner, ScanBundle, Rule, builtin_rules, scan_local_files,
+    export_json, export_csv, export_html, export_sources, export_snowedge,
+    save_project, load_project, PRODUCT_VERSION,
 )
+
+
+def resource_path(relative_path):
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / relative_path
 
 
 LIGHT = {
@@ -36,9 +41,9 @@ LIGHT = {
     "text": "#202322",
     "muted": "#777D79",
     "faint": "#A3A8A4",
-    "accent": "#7D88A6",
-    "accent_soft": "#E7EAF1",
-    "success": "#7E9788",
+    "accent": "#4F46E5",
+    "accent_soft": "#ECEBFF",
+    "success": "#20B98B",
     "warning": "#A18C75",
     "danger": "#A8757D",
     "info": "#828C91",
@@ -58,9 +63,9 @@ DARK = {
     "text": "#E8EAE6",
     "muted": "#979D98",
     "faint": "#6F7671",
-    "accent": "#8C96B4",
-    "accent_soft": "#252A35",
-    "success": "#8CA493",
+    "accent": "#7770FF",
+    "accent_soft": "#272545",
+    "success": "#2DD4A4",
     "warning": "#B19B82",
     "danger": "#B18088",
     "info": "#929DA2",
@@ -74,7 +79,7 @@ def build_qss(c):
         background: {c['bg']};
         color: {c['text']};
         font-family: "Microsoft YaHei UI", "Segoe UI";
-        font-size: 10pt;
+        font-size: 10.5pt;
     }}
 
     QLabel {{
@@ -89,7 +94,7 @@ def build_qss(c):
 
     QLabel#titlebarName {{
         color: {c['text']};
-        font-size: 9pt;
+        font-size: 9.5pt;
         font-weight: 600;
     }}
 
@@ -134,12 +139,12 @@ def build_qss(c):
 
     QLabel#brandSub {{
         color: {c['muted']};
-        font-size: 8.5pt;
+        font-size: 9.5pt;
     }}
 
     QLabel#sectionLabel {{
         color: {c['faint']};
-        font-size: 8.2pt;
+        font-size: 9.2pt;
         font-weight: 600;
     }}
 
@@ -175,7 +180,7 @@ def build_qss(c):
 
     QLabel#pagePath {{
         color: {c['muted']};
-        font-size: 9pt;
+        font-size: 9.5pt;
     }}
 
     QLabel#pageTitle {{
@@ -186,12 +191,12 @@ def build_qss(c):
 
     QLabel#subtitle {{
         color: {c['muted']};
-        font-size: 9pt;
+        font-size: 10pt;
     }}
 
     QLabel#metricLabel {{
         color: {c['muted']};
-        font-size: 8.5pt;
+        font-size: 9.5pt;
     }}
 
     QLabel#metricValue {{
@@ -202,13 +207,13 @@ def build_qss(c):
 
     QLabel#inspectorLabel {{
         color: {c['faint']};
-        font-size: 8.3pt;
+        font-size: 9.2pt;
         font-weight: 600;
     }}
 
     QLabel#inspectorValue {{
         color: {c['text']};
-        font-size: 9.5pt;
+        font-size: 10pt;
     }}
 
     QLabel#emptyTitle {{
@@ -249,8 +254,8 @@ def build_qss(c):
     }}
 
     QPushButton#primary {{
-        background: {c['text']};
-        color: {c['bg']};
+        background: {c['accent']};
+        color: #FFFFFF;
         border: none;
         border-radius: 5px;
         padding: 7px 13px;
@@ -258,8 +263,8 @@ def build_qss(c):
     }}
 
     QPushButton#primary:hover {{
-        background: {c['muted']};
-        color: {c['bg']};
+        background: {c['success']};
+        color: #FFFFFF;
     }}
 
     QPushButton#link {{
@@ -374,7 +379,7 @@ def build_qss(c):
         border: none;
         border-bottom: 1px solid {c['separator']};
         padding: 7px 7px;
-        font-size: 8.5pt;
+        font-size: 9.5pt;
         font-weight: 600;
     }}
 
@@ -428,11 +433,18 @@ class TitleBar(QFrame):
         lay.setContentsMargins(12, 4, 6, 4)
         lay.setSpacing(4)
 
-        name = QLabel("LeakSentinel")
+        icon = QLabel()
+        icon.setPixmap(QPixmap(str(resource_path("assets/snowlens-icon.png"))).scaled(
+            20, 20, Qt.KeepAspectRatio, Qt.SmoothTransformation
+        ))
+        icon.setFixedSize(22, 22)
+        lay.addWidget(icon)
+
+        name = QLabel("SnowLens")
         name.setObjectName("titlebarName")
         lay.addWidget(name)
 
-        version = QLabel("v1.0")
+        version = QLabel(f"v{PRODUCT_VERSION}")
         version.setObjectName("muted")
         lay.addWidget(version)
 
@@ -669,9 +681,11 @@ class RuleDialog(QDialog):
 class App(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("LeakSentinel v1.0")
+        self.setWindowTitle(f"SnowLens v{PRODUCT_VERSION}")
+        self.setWindowIcon(QIcon(str(resource_path("assets/snowlens-icon.ico"))))
         self.resize(1500, 900)
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
+        self.setAcceptDrops(True)
 
         self.theme = "light"
         self.colors = LIGHT
@@ -729,11 +743,20 @@ class App(QMainWindow):
         side.setContentsMargins(14, 18, 14, 14)
         side.setSpacing(3)
 
-        brand = QLabel("LeakSentinel")
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(9)
+        brand_icon = QLabel()
+        brand_icon.setPixmap(QPixmap(str(resource_path("assets/snowlens-icon.png"))).scaled(
+            34, 34, Qt.KeepAspectRatio, Qt.SmoothTransformation
+        ))
+        brand_icon.setFixedSize(36, 36)
+        brand_row.addWidget(brand_icon)
+        brand = QLabel("SnowLens")
         brand.setObjectName("brand")
-        side.addWidget(brand)
+        brand_row.addWidget(brand, 1)
+        side.addLayout(brand_row)
 
-        brand_sub = QLabel("Source & exposure analysis")
+        brand_sub = QLabel("前端源码与暴露分析")
         brand_sub.setObjectName("brandSub")
         side.addWidget(brand_sub)
         side.addSpacing(18)
@@ -1069,11 +1092,11 @@ class App(QMainWindow):
         local_label.setObjectName("sectionLabel")
         cl.addWidget(local_label)
 
-        choose = QPushButton("选择 JS / Map")
+        choose = QPushButton("选择或拖入 JS / Map")
         choose.clicked.connect(self.import_local_files)
         cl.addWidget(choose)
 
-        self.local_label = QLabel("未选择文件")
+        self.local_label = QLabel("可将 JS、Map、JSON 或 TXT 文件拖入窗口")
         self.local_label.setObjectName("muted")
         self.local_label.setWordWrap(True)
         cl.addWidget(self.local_label)
@@ -1342,7 +1365,7 @@ class App(QMainWindow):
         open_btn.clicked.connect(self.open_project_ui)
         grid.addWidget(open_btn, 2, 0)
 
-        export_btn = QPushButton("导出 JSON / CSV / HTML")
+        export_btn = QPushButton("导出报告与 SnowEdge 联动包")
         export_btn.setObjectName("primary")
         export_btn.clicked.connect(self.export_results)
         grid.addWidget(export_btn, 1, 1)
@@ -1370,7 +1393,7 @@ class App(QMainWindow):
             QMessageBox.information(self, "缺少目标", "请输入 http:// 或 https:// 开头的目标 URL。")
             return
 
-        scanner = LeakScanner(
+        scanner = SnowLensScanner(
             target,
             same_origin_only=self.same_origin.isChecked(),
             derive_map_name=self.derive_map.isChecked(),
@@ -1732,15 +1755,16 @@ class App(QMainWindow):
         if not folder:
             return
 
-        base = Path(folder) / "leaksentinel-results"
+        base = Path(folder) / "snowlens-results"
         export_json(self.bundle, str(base) + ".json")
         export_csv(self.bundle, str(base) + ".csv")
         export_html(self.bundle, str(base) + ".html")
+        export_snowedge(self.bundle, str(base) + ".snowedge.json")
 
         QMessageBox.information(
             self,
             "导出完成",
-            f"{base}.json\n{base}.csv\n{base}.html"
+            f"{base}.json\n{base}.csv\n{base}.html\n{base}.snowedge.json"
         )
 
     def project_config(self):
@@ -1758,27 +1782,28 @@ class App(QMainWindow):
 
     def save_project_ui(self):
         path, _ = QFileDialog.getSaveFileName(
-            self, "保存项目", "", "LeakSentinel Project (*.lsproj)"
+            self, "保存项目", "", "SnowLens Project (*.snowlens)"
         )
         if not path:
             return
 
-        if not path.endswith(".lsproj"):
-            path += ".lsproj"
+        if not path.endswith(".snowlens"):
+            path += ".snowlens"
 
-        save_project(path, self.project_config(), self.custom_rules)
+        save_project(path, self.project_config(), self.custom_rules, self.bundle)
 
     def open_project_ui(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "打开项目", "", "LeakSentinel Project (*.lsproj);;All Files (*)"
+            self, "打开项目", "", "SnowLens Project (*.snowlens *.lsproj);;All Files (*)"
         )
         if not path:
             return
 
         try:
-            cfg, rules = load_project(path)
+            cfg, rules, bundle = load_project(path)
 
             self.custom_rules = rules
+            self.bundle = bundle
             self.target.setText(cfg.get("target", ""))
             self.same_origin.setChecked(cfg.get("same_origin_only", True))
             self.derive_map.setChecked(cfg.get("derive_map_name", False))
@@ -1796,13 +1821,39 @@ class App(QMainWindow):
                 self.theme_btn.setText("浅色" if self.theme == "dark" else "深色")
 
             self.refresh_rules()
+            self.refresh_overview()
+            self.refresh_resources()
+            self.refresh_findings()
+            self.refresh_sources()
+            self.top_status.setText("项目已恢复")
         except Exception as e:
             QMessageBox.critical(self, "打开项目失败", str(e))
+
+    def dragEnterEvent(self, event):
+        urls = event.mimeData().urls() if event.mimeData().hasUrls() else []
+        allowed = {".js", ".mjs", ".map", ".json", ".txt"}
+        if any(url.isLocalFile() and Path(url.toLocalFile()).suffix.lower() in allowed for url in urls):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        allowed = {".js", ".mjs", ".map", ".json", ".txt"}
+        files = [
+            url.toLocalFile()
+            for url in event.mimeData().urls()
+            if url.isLocalFile() and Path(url.toLocalFile()).suffix.lower() in allowed
+        ]
+        if not files:
+            return
+        self.local_files = files
+        self.local_label.setText(f"已拖入 {len(files)} 个文件")
+        self.show_page("扫描")
+        self.top_status.setText("文件已就绪")
+        event.acceptProposedAction()
 
 
 def _write_crash_log(exc_type, exc_value, exc_tb):
     try:
-        path = Path(__file__).with_name("leaksentinel_crash.log")
+        path = Path(__file__).with_name("snowlens_crash.log")
         path.write_text(
             "".join(traceback.format_exception(exc_type, exc_value, exc_tb)),
             encoding="utf-8",
@@ -1814,7 +1865,9 @@ def _write_crash_log(exc_type, exc_value, exc_tb):
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("LeakSentinel")
+    app.setApplicationName("SnowLens")
+    app.setApplicationVersion(PRODUCT_VERSION)
+    app.setWindowIcon(QIcon(str(resource_path("assets/snowlens-icon.ico"))))
     app.setStyle("Fusion")
 
     def exception_hook(exc_type, exc_value, exc_tb):
@@ -1822,7 +1875,7 @@ def main():
         detail = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
         QMessageBox.critical(
             None,
-            "LeakSentinel 运行错误",
+            "SnowLens 运行错误",
             (f"错误日志：{log_path}\n\n" if log_path else "")
             + detail[-3500:]
         )
@@ -1841,7 +1894,7 @@ def main():
 
         QMessageBox.critical(
             None,
-            "LeakSentinel 启动失败",
+            "SnowLens 启动失败",
             (f"错误日志：{log_path}\n\n" if log_path else "")
             + detail[-3500:]
         )

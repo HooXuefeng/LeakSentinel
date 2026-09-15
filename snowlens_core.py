@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-LeakSentinel Core
+SnowLens Core
 Front-end source-map & exposure analysis workbench for authorized testing.
 
 Safety posture:
@@ -34,6 +34,8 @@ except ImportError:
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_MAP_BYTES = 8 * 1024 * 1024
+PRODUCT_NAME = "SnowLens"
+PRODUCT_VERSION = "1.1.0"
 
 
 @dataclass
@@ -407,7 +409,7 @@ def cluster_findings(findings: List[Finding]) -> List[Finding]:
     return findings
 
 
-class LeakScanner:
+class SnowLensScanner:
     def __init__(
         self,
         target: str,
@@ -442,7 +444,7 @@ class LeakScanner:
             verify=self.verify_tls,
             allow_redirects=False,
             stream=True,
-            headers={"User-Agent": "LeakSentinel/1.0 authorized-security-analysis"},
+            headers={"User-Agent": f"{PRODUCT_NAME}/{PRODUCT_VERSION} authorized-security-analysis"},
         )
         chunks = []
         size = 0
@@ -723,34 +725,60 @@ def export_html(bundle: ScanBundle, path: str):
     for f in bundle.findings:
         rows.append(
             "<tr>"
-            f"<td>{html.escape(f.severity)}</td>"
+            f"<td><span class='risk {html.escape(f.severity)}'>{html.escape(f.severity.upper())}</span></td>"
             f"<td>{html.escape(f.category)}</td>"
             f"<td>{html.escape(f.title)}</td>"
-            f"<td>{html.escape(f.source)}</td>"
+            f"<td class='source'>{html.escape(f.source)}</td>"
             f"<td>{f.line}</td>"
-            f"<td>{html.escape(f.evidence)}</td>"
+            f"<td class='evidence'>{html.escape(f.evidence)}</td>"
+            f"<td>{html.escape(f.confidence)}</td>"
             f"<td>{html.escape(f.recommendation)}</td>"
             "</tr>"
         )
 
+    stats = calculate_stats(bundle)
     doc = f"""<!doctype html>
-<html><head><meta charset="utf-8">
-<title>LeakSentinel Report</title>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SnowLens Report</title>
 <style>
-body{{font-family:Arial,sans-serif;margin:28px;background:#f2f0e9;color:#242826}}
-table{{border-collapse:collapse;width:100%;background:#fff}}
-th,td{{border-bottom:1px solid #ddd;padding:8px;text-align:left;vertical-align:top;font-size:13px}}
-th{{background:#e8e4db}}
-.meta{{color:#666}}
+:root{{--indigo:#4f46e5;--mint:#20b98b;--ink:#17213a;--muted:#667085;--line:#e3e8f2;--soft:#f5f7fb}}
+*{{box-sizing:border-box}}
+body{{font-family:"Microsoft YaHei UI","PingFang SC","Segoe UI",sans-serif;margin:0;background:#f5f7fb;color:var(--ink);font-size:15px;line-height:1.6}}
+main{{max-width:1480px;margin:0 auto;padding:42px 34px 64px}}
+header{{display:flex;justify-content:space-between;gap:28px;align-items:flex-start;padding:0 0 24px;border-bottom:2px solid var(--indigo)}}
+h1{{font-size:30px;line-height:1.2;margin:0 0 8px}} h2{{font-size:20px;margin:30px 0 12px}}
+.brand{{color:var(--indigo);font-weight:800;letter-spacing:.04em}} .meta{{color:var(--muted);overflow-wrap:anywhere}}
+.notice{{margin:18px 0;padding:12px 14px;background:#eef0ff;border-left:4px solid var(--indigo);color:#3d4771}}
+.metrics{{display:grid;grid-template-columns:repeat(6,minmax(110px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:24px 0}}
+.metric{{background:white;padding:16px}} .metric b{{display:block;font-size:24px;line-height:1.2}} .metric span{{color:var(--muted);font-size:13px}}
+.table-wrap{{overflow:auto;border:1px solid var(--line);background:white}}
+table{{border-collapse:collapse;width:100%;min-width:1180px}}
+th,td{{border-bottom:1px solid var(--line);padding:11px 12px;text-align:left;vertical-align:top;font-size:13px}}
+th{{background:var(--soft);color:#475467;font-weight:700;white-space:nowrap}}
+tr:last-child td{{border-bottom:0}} .source{{max-width:290px;overflow-wrap:anywhere}} .evidence{{font-family:Consolas,"SFMono-Regular",monospace;max-width:320px;overflow-wrap:anywhere}}
+.risk{{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:800;font-size:11px}}
+.risk.high{{background:#fff0f2;color:#b4233b}} .risk.medium{{background:#fff6e8;color:#9a5b00}} .risk.low{{background:#eafaf4;color:#137a5a}} .risk.info{{background:#eef2ff;color:#4338ca}}
+@media(max-width:900px){{main{{padding:24px 16px}}.metrics{{grid-template-columns:repeat(2,1fr)}}header{{display:block}}}}
+@media print{{body{{background:white}}main{{max-width:none;padding:12mm}}.table-wrap{{overflow:visible}}tr{{break-inside:avoid}}}}
 </style>
 </head><body>
-<h1>LeakSentinel v1.0 Report</h1>
-<div class="meta">Target: {html.escape(bundle.target)} · {html.escape(bundle.started_at)}</div>
-<p>Findings are analysis signals and require manual verification.</p>
-<table><thead><tr>
+<main><header><div><div class="brand">SNOWLENS</div><h1>前端源码与信息暴露分析报告</h1>
+<div class="meta">目标：{html.escape(bundle.target)}<br>分析时间：{html.escape(bundle.started_at)}</div></div>
+<div class="meta">版本 {PRODUCT_VERSION}<br>Snow Toolchain</div></header>
+<div class="notice">报告内容为规则命中的候选信号，需结合授权范围、业务上下文和实际证据进行人工核验。</div>
+<section class="metrics">
+<div class="metric"><b>{stats['resources']}</b><span>资源</span></div>
+<div class="metric"><b>{stats['source_maps']}</b><span>Source Map</span></div>
+<div class="metric"><b>{stats['sources']}</b><span>恢复源码</span></div>
+<div class="metric"><b>{stats['high']}</b><span>高风险候选</span></div>
+<div class="metric"><b>{stats['medium']}</b><span>中风险候选</span></div>
+<div class="metric"><b>{stats['findings']}</b><span>全部发现</span></div>
+</section>
+<h2>候选发现</h2><div class="table-wrap"><table><thead><tr>
 <th>Severity</th><th>Category</th><th>Title</th><th>Source</th>
-<th>Line</th><th>Evidence</th><th>Recommendation</th>
-</tr></thead><tbody>{''.join(rows)}</tbody></table>
+<th>Line</th><th>Evidence</th><th>Confidence</th><th>Recommendation</th>
+</tr></thead><tbody>{''.join(rows)}</tbody></table></div></main>
 </body></html>"""
     Path(path).write_text(doc, encoding="utf-8")
 
@@ -778,11 +806,45 @@ def export_sources(bundle: ScanBundle, directory: str):
     )
 
 
-def save_project(path: str, config: dict, custom_rules: List[Rule]):
+def bundle_from_dict(value: Optional[dict]) -> ScanBundle:
+    """Restore a scan bundle while tolerating older or partially populated projects."""
+    value = value if isinstance(value, dict) else {}
+
+    def rows(key, model):
+        restored = []
+        for item in value.get(key, []):
+            if not isinstance(item, dict):
+                continue
+            try:
+                restored.append(model(**item))
+            except (TypeError, ValueError):
+                continue
+        return restored
+
+    bundle = ScanBundle(
+        target=str(value.get("target") or ""),
+        started_at=str(value.get("started_at") or ""),
+        resources=rows("resources", ResourceRecord),
+        findings=rows("findings", Finding),
+        sources=rows("sources", SourceFile),
+        stats=value.get("stats") if isinstance(value.get("stats"), dict) else {},
+    )
+    bundle.stats = calculate_stats(bundle)
+    return bundle
+
+
+def save_project(
+    path: str,
+    config: dict,
+    custom_rules: List[Rule],
+    bundle: Optional[ScanBundle] = None,
+):
     obj = {
-        "version": "1.0",
+        "schema": "snowlens-project/2",
+        "version": PRODUCT_VERSION,
         "config": config,
         "custom_rules": [asdict(r) for r in custom_rules],
+        "bundle": asdict(bundle) if bundle is not None else None,
     }
     Path(path).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -795,4 +857,63 @@ def load_project(path: str):
             rules.append(Rule(**x))
         except Exception:
             pass
-    return obj.get("config", {}), rules
+    return obj.get("config", {}), rules, bundle_from_dict(obj.get("bundle"))
+
+
+def snowedge_package(bundle: ScanBundle) -> dict:
+    """Build SnowEdge's passive, password-free interchange package."""
+    parsed_target = urlparse(bundle.target)
+    asset = parsed_target.hostname or bundle.target or "local-files"
+    port = parsed_target.port
+    if port is None and parsed_target.scheme in {"http", "https"}:
+        port = 443 if parsed_target.scheme == "https" else 80
+
+    records = []
+    for finding in bundle.findings:
+        record = {
+            "asset": asset,
+            "port": str(port or ""),
+            "protocol": "tcp" if port else "",
+            "service": parsed_target.scheme or "",
+            "severity": finding.severity,
+            "title": finding.title,
+            "description": (
+                "SnowLens 在前端资源或恢复源码中发现了需要人工核验的信息暴露信号。"
+            ),
+            "evidence": finding.evidence,
+            "recommendation": finding.recommendation,
+            "risk_type": finding.category,
+            "match_reason": f"rule={finding.rule_id}; confidence={finding.confidence}",
+            "credential_status": "未执行凭据测试",
+            "source": {
+                "platform": PRODUCT_NAME,
+                "file": finding.source,
+                "sheet": "Finding",
+                "row": str(finding.line),
+            },
+        }
+        records.append(record)
+
+    return {
+        "schema": "snowedge-import/1",
+        "producer": {"name": PRODUCT_NAME, "version": PRODUCT_VERSION},
+        "record_count": len(records),
+        "inputs": [
+            {
+                "name": resource.location,
+                "sha256": resource.sha256,
+                "size": resource.size,
+            }
+            for resource in bundle.resources[:100]
+            if resource.sha256
+        ],
+        "sensitive_fields": {"password_included": False, "evidence_masked": True},
+        "records": records,
+    }
+
+
+def export_snowedge(bundle: ScanBundle, path: str):
+    Path(path).write_text(
+        json.dumps(snowedge_package(bundle), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )

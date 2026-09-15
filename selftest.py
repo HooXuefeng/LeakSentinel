@@ -5,10 +5,13 @@ import json
 import tempfile
 from pathlib import Path
 
-from leaklens_core import (
+from snowlens_core import (
     analyze_text,
     builtin_rules,
+    export_snowedge,
     find_source_map_reference,
+    load_project,
+    save_project,
     scan_local_files,
     same_origin,
     mask_value,
@@ -60,4 +63,19 @@ with tempfile.TemporaryDirectory() as td:
     check("source recovery", len(bundle.sources) == 1)
     check("local finding", len(bundle.findings) > 0)
 
-print("\nAll LeakSentinel core self-tests passed.")
+    project = Path(td) / "review.snowlens"
+    save_project(str(project), {"target": "local-files"}, [], bundle)
+    config, custom_rules, restored = load_project(str(project))
+    check("project config recovery", config["target"] == "local-files")
+    check("project result recovery", len(restored.findings) == len(bundle.findings))
+    check("project source recovery", restored.sources[0].content == bundle.sources[0].content)
+
+    handoff = Path(td) / "review.snowedge.json"
+    export_snowedge(bundle, str(handoff))
+    package = json.loads(handoff.read_text(encoding="utf-8"))
+    check("SnowEdge schema", package["schema"] == "snowedge-import/1")
+    check("SnowEdge producer", package["producer"]["name"] == "SnowLens")
+    check("SnowEdge record count", package["record_count"] == len(bundle.findings))
+    check("SnowEdge password-free", not any(row.get("password") for row in package["records"]))
+
+print("\nAll SnowLens core self-tests passed.")

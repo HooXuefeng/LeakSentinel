@@ -2,7 +2,7 @@
 from pathlib import Path
 import ast
 
-src = Path(__file__).with_name("leaksentinel_qt.py").read_text(encoding="utf-8")
+src = Path(__file__).with_name("snowlens_qt.py").read_text(encoding="utf-8")
 tree = ast.parse(src)
 
 app = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "App")

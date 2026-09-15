@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.1.0] - 2026-09-15
+
+### Product
+
+- Renamed the application and repository identity to SnowLens.
+- Added the Snow product-family icon to the window and Windows build.
+- Increased secondary text and table-header sizes and applied the indigo/mint theme.
+
+### Workflow
+
+- Project files now preserve scan resources, findings, recovered sources and statistics.
+- Added drag-and-drop import for local JavaScript and Source Map files.
+- Added a CLI and password-free SnowEdge interchange export.
+- Added isolated source bootstrap and Windows EXE build scripts.
+
+### Repository
+
+- Added GPL-3.0-or-later licensing, `.gitignore`, packaging metadata and illustrated documentation.
+
 ## [1.0.0] - 2026-08-17
 
 ### UI

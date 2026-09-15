@@ -3,8 +3,8 @@ from pathlib import Path
 import ast
 
 root = Path(__file__).parent
-gui_path = root / "leaksentinel_qt.py"
-core_path = root / "leaklens_core.py"
+gui_path = root / "snowlens_qt.py"
+core_path = root / "snowlens_core.py"
 
 for path in [gui_path, core_path]:
     ast.parse(path.read_text(encoding="utf-8"))
@@ -40,6 +40,7 @@ if missing:
 qt_inherited = {
     "setWindowTitle", "resize", "setWindowFlags", "setCentralWidget",
     "setStyleSheet", "isFullScreen", "showFullScreen", "showMaximized",
+    "setAcceptDrops", "setWindowIcon",
 }
 
 calls = set()
