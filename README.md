@@ -8,6 +8,8 @@
 
 SnowLens 面向经过授权的 Web 安全评估，负责发现前端资源、恢复 Source Map 源码、识别 API 与环境地址，并将经过遮罩的候选发现交给 SnowEdge 继续验证和管理。
 
+界面遵循 [Snow 产品视觉规范](design/SNOW_DESIGN_SYSTEM.md)，与 SnowEdge、SnowRelay 共用靛青、薄荷绿和风险色，并提供 90%–130% 五档显示大小。
+
 ```mermaid
 flowchart LR
     A[页面或本地文件] --> B[JS 资源发现]

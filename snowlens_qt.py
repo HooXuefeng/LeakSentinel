@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import re
 import sys
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal, QObject, QThread, QPoint, QRectF
+from PySide6.QtCore import Qt, Signal, QObject, QThread, QPoint, QRectF, QSettings
 from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QShortcut, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -29,57 +30,57 @@ def resource_path(relative_path):
 
 
 LIGHT = {
-    "bg": "#F7F7F5",
-    "sidebar": "#F0F1EE",
-    "sidebar_hover": "#E8EAE6",
-    "sidebar_active": "#E1E4DF",
-    "top": "#F7F7F5",
+    "bg": "#F6F8FC",
+    "sidebar": "#FFFFFF",
+    "sidebar_hover": "#F3F5FF",
+    "sidebar_active": "#EEF2FF",
+    "top": "#FFFFFF",
     "surface": "#FFFFFF",
-    "surface_soft": "#F0F1EE",
-    "input": "#EEEFEA",
-    "separator": "#E1E3DE",
-    "text": "#202322",
-    "muted": "#777D79",
-    "faint": "#A3A8A4",
+    "surface_soft": "#F8FAFD",
+    "input": "#F8FAFD",
+    "separator": "#DCE3EE",
+    "text": "#17213A",
+    "muted": "#64748B",
+    "faint": "#8491A4",
     "accent": "#4F46E5",
-    "accent_soft": "#ECEBFF",
-    "success": "#20B98B",
-    "warning": "#A18C75",
-    "danger": "#A8757D",
-    "info": "#828C91",
-    "code": "#F1F2EE",
+    "accent_soft": "#EEF2FF",
+    "success": "#14B88A",
+    "warning": "#B45309",
+    "danger": "#BE123C",
+    "info": "#0369A1",
+    "code": "#F3F6FB",
 }
 
 DARK = {
-    "bg": "#151716",
-    "sidebar": "#111312",
-    "sidebar_hover": "#1A1D1B",
-    "sidebar_active": "#232724",
-    "top": "#151716",
-    "surface": "#181B19",
-    "surface_soft": "#1D201E",
-    "input": "#1E211F",
-    "separator": "#2B2F2C",
-    "text": "#E8EAE6",
-    "muted": "#979D98",
-    "faint": "#6F7671",
-    "accent": "#7770FF",
-    "accent_soft": "#272545",
-    "success": "#2DD4A4",
-    "warning": "#B19B82",
-    "danger": "#B18088",
-    "info": "#929DA2",
-    "code": "#101211",
+    "bg": "#1B2033",
+    "sidebar": "#20263B",
+    "sidebar_hover": "#2B324A",
+    "sidebar_active": "#34375F",
+    "top": "#20263B",
+    "surface": "#242A40",
+    "surface_soft": "#2A3047",
+    "input": "#2A3047",
+    "separator": "#3D4663",
+    "text": "#F2F4FF",
+    "muted": "#B4BDD4",
+    "faint": "#8994AF",
+    "accent": "#8B83FF",
+    "accent_soft": "#34375F",
+    "success": "#38D6AA",
+    "warning": "#F0B35C",
+    "danger": "#F0788E",
+    "info": "#66BCEB",
+    "code": "#20263B",
 }
 
 
-def build_qss(c):
-    return f"""
+def build_qss(c, scale=1.0):
+    qss = f"""
     QMainWindow, QWidget {{
         background: {c['bg']};
         color: {c['text']};
         font-family: "Microsoft YaHei UI", "Segoe UI";
-        font-size: 10.5pt;
+        font-size: 11pt;
     }}
 
     QLabel {{
@@ -246,7 +247,7 @@ def build_qss(c):
         border: none;
         border-radius: 5px;
         padding: 7px 12px;
-        min-height: 21px;
+        min-height: 26px;
     }}
 
     QPushButton:hover {{
@@ -286,7 +287,7 @@ def build_qss(c):
         border: none;
         border-radius: 5px;
         padding: 7px 9px;
-        min-height: 21px;
+        min-height: 26px;
         selection-background-color: {c['accent']};
         selection-color: #FFFFFF;
     }}
@@ -418,7 +419,22 @@ def build_qss(c):
         width: 1px;
         height: 1px;
     }}
+
+    QMessageBox, QDialog {{
+        background: {c['surface']};
+        color: {c['text']};
+    }}
+
+    QMessageBox QLabel {{
+        color: {c['text']};
+        min-width: 320px;
+    }}
     """
+    return re.sub(
+        r"font-size:\s*([0-9.]+)pt",
+        lambda match: f"font-size: {float(match.group(1)) * scale:.2f}pt",
+        qss,
+    )
 
 
 class TitleBar(QFrame):
@@ -687,14 +703,24 @@ class App(QMainWindow):
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
         self.setAcceptDrops(True)
 
-        self.theme = "light"
-        self.colors = LIGHT
+        self.settings = QSettings("SnowPeak", "SnowLens")
+        self.theme = str(self.settings.value("theme", "light"))
+        if self.theme not in ("light", "dark"):
+            self.theme = "light"
+        try:
+            self.ui_scale = float(self.settings.value("ui_scale", 1.0))
+        except (TypeError, ValueError):
+            self.ui_scale = 1.0
+        if self.ui_scale not in (0.9, 1.0, 1.1, 1.2, 1.3):
+            self.ui_scale = 1.0
+        self.colors = DARK if self.theme == "dark" else LIGHT
 
         self.bundle = ScanBundle(target="", started_at="")
         self.custom_rules = []
         self.local_files = []
 
         self.build_ui()
+        self.theme_btn.setText("浅色" if self.theme == "dark" else "深色")
         self.apply_theme()
         self.show_page("工作台")
 
@@ -702,7 +728,7 @@ class App(QMainWindow):
         self.fullscreen_shortcut.activated.connect(self.toggle_fullscreen)
 
     def apply_theme(self):
-        self.setStyleSheet(build_qss(self.colors))
+        self.setStyleSheet(build_qss(self.colors, self.ui_scale))
         self.refresh_overview()
         self.refresh_findings()
         self.refresh_resources()
@@ -710,8 +736,20 @@ class App(QMainWindow):
     def toggle_theme(self):
         self.theme = "dark" if self.theme == "light" else "light"
         self.colors = DARK if self.theme == "dark" else LIGHT
+        self.settings.setValue("theme", self.theme)
         self.apply_theme()
         self.theme_btn.setText("浅色" if self.theme == "dark" else "深色")
+
+    def change_ui_scale(self, value):
+        try:
+            scale = int(str(value).replace("%", "")) / 100
+        except ValueError:
+            scale = 1.0
+        if scale not in (0.9, 1.0, 1.1, 1.2, 1.3):
+            scale = 1.0
+        self.ui_scale = scale
+        self.settings.setValue("ui_scale", scale)
+        self.apply_theme()
 
     def toggle_fullscreen(self):
         if self.isFullScreen():
@@ -737,7 +775,7 @@ class App(QMainWindow):
         # Sidebar
         self.sidebar = QFrame()
         self.sidebar.setObjectName("sidebar")
-        self.sidebar.setFixedWidth(190)
+        self.sidebar.setFixedWidth(220)
 
         side = QVBoxLayout(self.sidebar)
         side.setContentsMargins(14, 18, 14, 14)
@@ -831,6 +869,13 @@ class App(QMainWindow):
         self.theme_btn = QPushButton("深色")
         self.theme_btn.clicked.connect(self.toggle_theme)
         cb.addWidget(self.theme_btn)
+
+        self.scale_combo = QComboBox()
+        self.scale_combo.setToolTip("显示大小")
+        self.scale_combo.addItems(["90%", "100%", "110%", "120%", "130%"])
+        self.scale_combo.setCurrentText(f"{int(self.ui_scale * 100)}%")
+        self.scale_combo.currentTextChanged.connect(self.change_ui_scale)
+        cb.addWidget(self.scale_combo)
 
         main_lay.addWidget(self.commandbar)
 
@@ -1778,6 +1823,7 @@ class App(QMainWindow):
             "max_scripts": self.max_scripts.value(),
             "proxy": self.proxy.text(),
             "theme": self.theme,
+            "ui_scale": self.ui_scale,
         }
 
     def save_project_ui(self):
@@ -1819,6 +1865,10 @@ class App(QMainWindow):
                 self.colors = DARK if self.theme == "dark" else LIGHT
                 self.apply_theme()
                 self.theme_btn.setText("浅色" if self.theme == "dark" else "深色")
+
+            loaded_scale = cfg.get("ui_scale")
+            if loaded_scale in (0.9, 1.0, 1.1, 1.2, 1.3):
+                self.scale_combo.setCurrentText(f"{int(loaded_scale * 100)}%")
 
             self.refresh_rules()
             self.refresh_overview()

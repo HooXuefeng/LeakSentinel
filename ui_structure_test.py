@@ -31,3 +31,8 @@ assert "resource_detail" in src
 assert "finding_detail" in src
 assert "PipelineWidget" in src
 print("[PASS] master-detail UI structure")
+assert 'self.sidebar.setFixedWidth(220)' in src
+assert '["90%", "100%", "110%", "120%", "130%"]' in src
+assert 'QSettings("SnowPeak", "SnowLens")' in src
+assert '"code": "#F3F6FB"' in src
+print("[PASS] shared Snow visual scale and palette")
