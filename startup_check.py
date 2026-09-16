@@ -68,3 +68,9 @@ print("[PASS] App method resolution")
 print("[PASS] v1 list + inspector architecture")
 print("[PASS] custom title bar")
 print("[PASS] crash guard")
+
+spec = (root / "SnowLens.spec").read_text(encoding="utf-8")
+for runtime_name in ("icuuc.dll", "icudt78.dll", "ucrtbase.dll", "api-ms-win-"):
+    if runtime_name not in spec:
+        raise SystemExit("[FAIL] packaged runtime exclusion missing: " + runtime_name)
+print("[PASS] Qt runtime conflict exclusions")

@@ -11,7 +11,11 @@ env/
 
 build/
 dist/
+.build-cache*/
+.build-venv/
+SnowLensDebug*.spec
 *.spec
+!SnowLens.spec
 
 .idea/
 .vscode/

@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "PYINSTALLER_CONFIG_DIR=%~dp0.build-cache"
 
 set "BUILD_PY=%~dp0.build-venv\Scripts\python.exe"
 if not exist "%BUILD_PY%" (
@@ -19,20 +20,20 @@ if errorlevel 1 goto failed
 "%BUILD_PY%" -m pip install -r "%~dp0requirements-build.txt"
 if errorlevel 1 goto failed
 
-"%BUILD_PY%" -m PyInstaller --noconfirm --clean --onefile --windowed ^
-  --name SnowLens ^
-  --icon "%~dp0assets\snowlens-icon.ico" ^
-  --add-data "%~dp0assets\snowlens-icon.ico;assets" ^
-  "%~dp0snowlens_qt.py"
+"%BUILD_PY%" -m PyInstaller --noconfirm --clean "%~dp0SnowLens.spec"
+if errorlevel 1 goto failed
+
+echo Verifying packaged application startup...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p=Start-Process -FilePath '%~dp0dist\SnowLens.exe' -PassThru -WindowStyle Hidden; Start-Sleep -Seconds 8; if ($p.HasExited) { exit 1 }; Stop-Process -Id $p.Id"
 if errorlevel 1 goto failed
 
 echo.
 echo Build complete: %~dp0dist\SnowLens.exe
-pause
+if /I not "%~1"=="/nopause" pause
 exit /b 0
 
 :failed
 echo.
 echo SnowLens build failed.
-pause
+if /I not "%~1"=="/nopause" pause
 exit /b 1
